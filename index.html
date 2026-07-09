@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>光伏产业链量化白盒投资决策系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.39.0/build/stlite.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.39.0/build/stlite.js"></script>
+    <script>
+      const appCode = `
+import streamlit as st
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+import datetime
+
+st.set_page_config(layout="wide", page_title="光伏白盒智能决策系统")
+
+st.markdown("""
+    <div style='background-color: #1E293B; padding: 18px; border-radius: 6px; margin-bottom: 20px; border-left: 6px solid #EF4444;'>
+        <h2 style='color: #F8FAFC; margin: 0; font-family: "Helvetica Neue", sans-serif; letter-spacing: 1px;'>同温层私募-光伏产业链日线级白盒量化决策中枢</h2>
+    </div>
+""", unsafe_allow_html=True)
+
+# ================= 侧边栏控制中枢（先获取时间，再即时算数据，防止内存崩溃） =================
+st.sidebar.markdown("### 🎛️ 周期时间轴中枢")
+
+date_input = st.sidebar.date_input(
+    "输入或选择精确交易日(2022-2026)：",
+    value=datetime.date(2023, 5, 15),
+    min_value=datetime.date(2022, 1, 1),
+    max_value=datetime.date(2026, 6, 30)
+)
+selected_date = date_input.strftime('%Y-%m-%d')
+
+# 动态生成周期特征评语
+current_year = date_input.year
+if current_year == 2022:
+    desc = "🔥 【超级通胀周期】上游硅料暴涨挤压中下游制造毛利，截面信息差博弈剧烈。"
+elif current_year == 2023:
+    desc = "⚡ 【扩产相持阶段】全行业大扩产，价格拐点由高位向下松动，供需双方博弈步入深水区。"
+elif current_year == 2024:
+    desc = "📉 【价格踩踏下行期】产能过剩引发恶性内卷，全产业链价格大面积跌破现金成本。"
+elif current_year == 2025:
+    desc = "🧱 【周期筑底震荡】二三线边缘产能开始出清，各环节供应链价格出现边际企稳信号。"
+else:
+    desc = "💎 【周期平稳修复期】低效产能出清完毕，头部垄断壁垒构建完成，估值向均值回归。"
+st.sidebar.info(f"💡 **当前周期特征：**\\n{desc}")
+
+# ================= 🚀 即时演算引擎：只计算用户选定的这一天 =================
+def calc_single_day_data(target_date):
+    start_date = datetime.date(2022, 1, 1)
+    end_date = datetime.date(2026, 6, 30)
+
+    # 计算当前日期在总时间轴上的相对位置百分比 (0 到 1 之间)
+    total_days = (end_date - start_date).days
+    current_day_idx = (target_date - start_date).days
+    pos = current_day_idx / total_days
+
+    # 建立宏观周期正弦模拟波
+    t = pos * 2.5 * np.pi
+
+    s_price = max(33000.0, 150000 + 110000 * np.cos(t) + np.sin(pos*50)*2000)
+    w_price = max(1.6, 4.5 + 3.2 * np.cos(t) + np.sin(pos*30)*0.1)
+    m_price = max(0.68, 1.4 + 0.6 * np.cos(t))
+    sent = np.clip(0.1 + 0.6 * np.cos(t + 0.3) + np.sin(pos * 100) * 0.05, -1.0, 1.0)
+
+    stocks = ["隆基绿能", "TCL中环", "通威股份", "阳光电源", "福斯特"]
+    day_records = []
+
+    for idx, stock in enumerate(stocks):
+        # 通过日期哈希确保同一天的数据是固定的
+        day_seed = current_day_idx + idx * 20
+        np.random.seed(day_seed)
+
+        z_cost = np.cos(t) * 1.5 + np.sin(current_day_idx/15)*0.4 - (idx * 0.2)
+        z_lag = np.sin(t + np.pi/4) * 1.2 + np.cos(current_day_idx/20)*0.3
+        z_lead = 1.0 + 0.8 * np.sin(t/2) if idx < 2 else 0.5 + np.cos(current_day_idx/25)*0.4
+        z_cent = 1.2 + np.sin(current_day_idx/40)*0.5 if idx == 3 else 0.8 + np.cos(current_day_idx/30)*0.3
+
+        margin_chg = (z_cost * 0.6 + z_lag * 0.4) * 0.8
+
+        stock_base_prices = {"隆基绿能": 30, "TCL中环": 22, "通威股份": 32, "阳光电源": 80, "福斯特": 20}
+        p_decay = 0.4 + 0.6 * (1 + np.cos(t))/2
+        close_price = stock_base_prices[stock] * p_decay + np.sin(current_day_idx/5)*0.5
+        pct_chg = np.sin(current_day_idx + idx)*2.5 + np.cos(current_day_idx/3)*1.2
+
+        day_records.append({
+            "date": selected_date,
+            "stock_name": stock,
+            "close": round(max(5.0, close_price), 2),
+            "pct_chg": round(pct_chg, 2),
+            "silicon_price": s_price,
+            "wafer_price": w_price,
+            "module_price": m_price,
+            "margin_chg": round(margin_chg, 2),
+            "z_cost": round(z_cost, 2),
+            "z_lag": round(z_lag, 2),
+            "z_lead": round(z_lead, 2),
+            "z_cent": round(z_cent, 2),
+            "sentiment": round(sent, 2)
+        })
+    return pd.DataFrame(day_records)
+
+df_date = calc_single_day_data(date_input)
+
+# 核心量化决策推演
+df_date['score_raw'] = (df_date['z_cost'] + df_date['z_lag'] + df_date['z_lead'] + df_date['z_cent']) / 4
+df_date['p_gain'] = 1 / (1 + np.exp(-df_date['score_raw']))
+
+q20 = df_date['p_gain'].quantile(0.25)
+q80 = df_date['p_gain'].quantile(0.75)
+
+def assign_signal(p):
+    if p >= q80: return "🟢 BUY (买入强多头)"
+    elif p <= q20: return "🔴 SELL (风控规避减仓)"
+    return "⚪ HOLD (中性观望)"
+
+df_date['Signal'] = df_date['p_gain'].apply(assign_signal)
+
+# ================= 宏观大盘指标看板 =================
+col_m1, col_m2, col_m3, col_m4 = st.columns(4)
+with col_m1:
+    st.metric("源头多晶硅料价格", f"{df_date['silicon_price'].iloc[0]:,.0f} 元/吨")
+with col_m2:
+    st.metric("中游单晶硅片均价", f"￥{df_date['wafer_price'].iloc[0]:.2f} 元/片")
+with col_m3:
+    st.metric("下游光伏组件均价", f"￥{df_date['module_price'].iloc[0]:.2f} 元/瓦")
+with col_m4:
+    st.metric("行业文本舆情情绪指数", f"{df_date['sentiment'].mean():+.2f}")
+
+st.markdown("---")
+
+# ================= 预测视窗：多空头投资决策信号池 =================
+st.markdown(f"### 🎯 光伏产业链预测信号池（当前截面: {selected_date}）")
+df_display = df_date.sort_values(by='p_gain', ascending=False)[['stock_name', 'Signal', 'p_gain', 'close', 'pct_chg']]
+df_display.columns = ['资产名称', '核心量化决策指令 (Signal)', '未来20日胜率概率', '最新收盘价', '当日涨跌幅']
+
+st.dataframe(
+    df_display.style.format({'最新收盘价': '{:.2f}', '当日涨跌幅': '{:+.2f}%', '未来20日胜率概率': '{:.2%}'}).applymap(
+        lambda v: 'background-color: #DCFCE7; color: #15803D; font-weight: bold;' if "BUY" in str(v)
+        else 'background-color: #FEE2E2; color: #B91C1C; font-weight: bold;' if "SELL" in str(v)
+        else '', subset=['核心量化决策指令 (Signal)']
+    ),
+    height=210, use_container_width=True
+)
+
+# ================= 图表布局 =================
+col_l, col_r = st.columns(2)
+with col_l:
+    st.markdown("#### 📊 标的未来 20 日多空盈亏置信概率分层")
+    fig_prob = go.Figure()
+    df_sort = df_date.sort_values(by='p_gain', ascending=True)
+    probs = df_sort['p_gain'].tolist()
+    bar_colors = ['#EF4444' if "SELL" in assign_signal(p) else '#10B981' if "BUY" in assign_signal(p) else '#94A3B8' for p in probs]
+
+    fig_prob.add_trace(go.Bar(
+        x=probs,
+        y=df_sort['stock_name'].tolist(),
+        orientation='h',
+        marker=dict(color=bar_colors, line=dict(color='#F8FAFC', width=1)),
+        text=[f"{p:.1%}" for p in probs],
+        textposition='inside'
+    ))
+    fig_prob.update_layout(xaxis=dict(title="正收益期望概率", range=[0, 1]), yaxis=dict(title="个股名称"), height=320, margin=dict(l=80, r=20, t=20, b=40))
+    st.plotly_chart(fig_prob, use_container_width=True)
+
+with col_r:
+    st.markdown("#### ⛓️ 上游供应链价格压力与中游毛利变动额对比")
+    fig_prices = go.Figure()
+    fig_prices.add_trace(go.Bar(name='上游硅料价格成本压迫度', x=df_date['stock_name'].tolist(), y=df_date['z_cost'].tolist(), marker_color='#F97316'))
+    fig_prices.add_trace(go.Bar(name='中游加工20日毛利变动额', x=df_date['stock_name'].tolist(), y=df_date['margin_chg'].tolist(), marker_color='#3B82F6'))
+    fig_prices.update_layout(barmode='group', height=320, margin=dict(l=40, r=20, t=20, b=40), legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+    st.plotly_chart(fig_prices, use_container_width=True)
+
+st.markdown("---")
+
+# ================= 穿透式白盒审计视窗 =================
+st.markdown("### 🔍 穿透式基本面审计视窗：单标的驱动来源溯源")
+target_stock = st.selectbox("请选择要归因的资产：", options=df_date['stock_name'].unique())
+stock_data = df_date[df_date['stock_name'] == target_stock].iloc[0]
+
+f_cost = abs(stock_data['z_cost'])
+f_lag = abs(stock_data['z_lag'])
+f_lead = abs(stock_data['z_lead'])
+f_cent = abs(stock_data['z_cent'])
+total_f = f_cost + f_lag + f_lead + f_cent + 1e-8
+
+c_cost = (f_cost/total_f)*100
+c_lag = (f_lag/total_f)*100
+c_lead = (f_lead/total_f)*100
+c_cent = (f_cent/total_f)*100
+
+col_radar, col_verdict = st.columns(2)
+with col_radar:
+    categories = ['上游成本敏感度', '定向时滞暴露', '龙头依赖度', '产业链中心性']
+    r_values = [float(c_cost), float(c_lag), float(c_lead), float(c_cent)]
+    fig_radar = go.Figure(go.Scatterpolar(r=r_values + [r_values[0]], theta=categories + [categories[0]], fill='toself', marker_color='#32CD32'))
+    fig_radar.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 100])), showlegend=False, height=300, margin=dict(l=40, r=40, t=30, b=30))
+    st.plotly_chart(fig_radar, use_container_width=True)
+
+with col_verdict:
+    st.subheader(target_stock + " 预测信号白皮书归因")
+    st.write("📈 **分析资产中枢：** " + str(target_stock))
+    st.write("🎯 **未来20日上涨胜率置信度：** " + f"{stock_data['p_gain']:.2%}")
+    st.markdown("---")
+    st.write("1. **上游成本冲击因子**绝对边际贡献份额: " + f"{c_cost:.2f}%")
+    st.write("2. **定向时滞分摊暴露因子**绝对边际贡献份额: " + f"{c_lag:.2f}%")
+    st.write("3. **核心龙头企业跟随依赖因子**绝对贡献份额: " + f"{c_lead:.2f}%")
+    st.write("4. **网络拓扑金融传导中心性因子**绝对贡献份额: " + f"{c_cent:.2f}%")
+`;
+
+      stlite.mount({
+        requirements: ["pandas", "numpy", "plotly"],
+        entrypoint: "app.py",
+        files: {
+          "app.py": appCode
+        }
+      }, document.getElementById("root"));
+    </script>
+  </body>
+</html>
