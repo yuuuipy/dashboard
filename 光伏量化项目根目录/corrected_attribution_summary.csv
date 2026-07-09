@@ -1,0 +1,5 @@
+﻿factor,factor_name,average_contribution,median_contribution
+z_factor_cost,上游成本冲击敏感度,0.2227941131925565,0.16729291898793275
+z_factor_lag,定向时滞暴露,0.23549308144250589,0.20513033857587182
+z_leader_dependency,龙头企业依赖度,0.2821704736176024,0.25348253432656476
+z_centrality_score,产业链中心性,0.25954233174733526,0.23292763502797337

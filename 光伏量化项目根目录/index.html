@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>光伏产业链量化白盒投资决策系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.39.0/build/stlite.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.39.0/build/stlite.js"></script>
+    <script>
+      const appCode = `
+import streamlit as st
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+import json
+st.set_page_config(layout="wide", page_title="可视化面板参考")
+#背景设计
+st.markdown("""
+    <div style='background-color: #1E293B; padding: 18px; border-radius: 6px; margin-bottom: 20px; border-left: 6px solid #EF4444;'>
+        <h2 style='color: #F8FAFC; margin: 0; font-family: "Helvetica Neue", sans-serif; letter-spacing: 1px;'>光伏产业链基本面量化与预测投资参考系统</h2>
+    </div>
+""", unsafe_allow_html=True)
+@st.cache_data
+def load_mock_data():
+    mock_records = [
+        {"date": "2022-02-18", "stock_name": "隆基绿能", "close": 41.11, "pct_chg": -0.02, "turnover": 0.85, "alpha_return": 0.57, "silicon_price": 264492.8, "wafer_price": 7.73, "module_price": 2.02, "margin_chg": -0.07, "z_cost": 1.45, "z_lag": 1.22, "z_lead": 2.15, "z_cent": 1.54, "sentiment": 0.65},
+        {"date": "2022-02-18", "stock_name": "TCL中环", "close": 33.38, "pct_chg": -0.21, "turnover": 0.70, "alpha_return": 0.38, "silicon_price": 264492.8, "wafer_price": 7.73, "module_price": 2.02, "margin_chg": -0.07, "z_cost": 1.32, "z_lag": 1.05, "z_lead": 1.95, "z_cent": 1.49, "sentiment": 0.65},
+        {"date": "2022-02-18", "stock_name": "通威股份", "close": 43.50, "pct_chg": 1.25, "turnover": 1.10, "alpha_return": 1.42, "silicon_price": 264492.8, "wafer_price": 7.73, "module_price": 2.02, "margin_chg": -0.07, "z_cost": 2.54, "z_lag": 1.85, "z_lead": 2.20, "z_cent": 1.10, "sentiment": 0.82},
+        {"date": "2022-02-18", "stock_name": "阳光电源", "close": 92.40, "pct_chg": -1.50, "turnover": 1.45, "alpha_return": -0.85, "silicon_price": 264492.8, "wafer_price": 7.73, "module_price": 2.02, "margin_chg": -0.07, "z_cost": -0.85, "z_lag": 0.42, "z_lead": 1.25, "z_cent": 0.81, "sentiment": 0.40},
+        {"date": "2022-02-18", "stock_name": "横店东磁", "close": 14.70, "pct_chg": -1.14, "turnover": 1.37, "alpha_return": -0.55, "silicon_price": 264492.8, "wafer_price": 7.73, "module_price": 2.02, "margin_chg": -0.07, "z_cost": -0.52, "z_lag": 0.88, "z_lead": 2.45, "z_cent": 2.86, "sentiment": 0.71},
+        {"date": "2024-06-15", "stock_name": "隆基绿能", "close": 18.25, "pct_chg": -3.42, "turnover": 1.20, "alpha_return": -1.12, "silicon_price": 42500.0, "wafer_price": 2.10, "module_price": 0.85, "margin_chg": -2.45, "z_cost": -1.85, "z_lag": -1.20, "z_lead": 1.15, "z_cent": 1.54, "sentiment": -0.55},
+        {"date": "2024-06-15", "stock_name": "TCL中环", "close": 11.40, "pct_chg": -4.10, "turnover": 1.52, "alpha_return": -1.85, "silicon_price": 42500.0, "wafer_price": 2.10, "module_price": 0.85, "margin_chg": -2.45, "z_cost": -2.10, "z_lag": -1.45, "z_lead": 0.95, "z_cent": 1.49, "sentiment": -0.62},
+        {"date": "2024-06-15", "stock_name": "通威股份", "close": 21.80, "pct_chg": -0.50, "turnover": 0.95, "alpha_return": 0.42, "silicon_price": 42500.0, "wafer_price": 2.10, "module_price": 0.85, "margin_chg": -2.45, "z_cost": 0.22, "z_lag": -0.52, "z_lead": 1.42, "z_cent": 1.10, "sentiment": -0.12},
+        {"date": "2024-06-15", "stock_name": "阳光电源", "close": 68.20, "pct_chg": 2.30, "turnover": 1.88, "alpha_return": 2.95, "silicon_price": 42500.0, "wafer_price": 2.10, "module_price": 0.85, "margin_chg": -2.45, "z_cost": 1.65, "z_lag": 0.95, "z_lead": 1.88, "z_cent": 0.81, "sentiment": 0.35},
+        {"date": "2024-06-15", "stock_name": "福斯特", "close": 22.10, "pct_chg": -1.20, "turnover": 0.82, "alpha_return": -0.15, "silicon_price": 42500.0, "wafer_price": 2.10, "module_price": 0.85, "margin_chg": -2.45, "z_cost": -0.42, "z_lag": -0.12, "z_lead": 2.10, "z_cent": 2.40, "sentiment": -0.20},
+        {"date": "2026-05-19", "stock_name": "隆基绿能", "close": 16.80, "pct_chg": 0.15, "turnover": 0.65, "alpha_return": 0.22, "silicon_price": 35832.5, "wafer_price": 2.08, "module_price": 0.72, "margin_chg": -1.03, "z_cost": 0.15, "z_lag": 0.32, "z_lead": 1.45, "z_cent": 1.54, "sentiment": 0.12},
+        {"date": "2026-05-19", "stock_name": "TCL中环", "close": 9.85, "pct_chg": -0.42, "turnover": 0.58, "alpha_return": -0.25, "silicon_price": 35832.5, "wafer_price": 2.08, "module_price": 0.72, "margin_chg": -1.03, "z_cost": -0.12, "z_lag": 0.11, "z_lead": 1.22, "z_cent": 1.49, "sentiment": -0.05},
+        {"date": "2026-05-19", "stock_name": "通威股份", "close": 19.50, "pct_chg": 1.10, "turnover": 0.72, "alpha_return": 1.35, "silicon_price": 35832.5, "wafer_price": 2.08, "module_price": 0.72, "margin_chg": -1.03, "z_cost": 0.95, "z_lag": 0.78, "z_lead": 1.65, "z_cent": 1.10, "sentiment": 0.45},
+        {"date": "2026-05-19", "stock_name": "阳光电源", "close": 74.30, "pct_chg": 0.85, "turnover": 1.12, "alpha_return": 0.92, "silicon_price": 35832.5, "wafer_price": 2.08, "module_price": 0.72, "margin_chg": -1.03, "z_cost": 0.62, "z_lag": 0.54, "z_lead": 1.32, "z_cent": 0.81, "sentiment": 0.28},
+        {"date": "2026-05-19", "stock_name": "福斯特", "close": 24.50, "pct_chg": 3.15, "turnover": 1.40, "alpha_return": 3.42, "silicon_price": 35832.5, "wafer_price": 2.08, "module_price": 0.72, "margin_chg": -1.03, "z_cost": 1.88, "z_lag": 1.42, "z_lead": 2.35, "z_cent": 2.40, "sentiment": 0.68}
+    ]
+    return pd.DataFrame(mock_records)
+
+df = load_mock_data()
+all_dates = sorted(df['date'].unique())
+st.sidebar.markdown("### 🎛️ 策略决策中枢")
+selected_date = st.sidebar.select_slider("交易日截面选择(Date Slider)：", options=all_dates, value=all_dates[0])
+df_date = df[df['date'] == selected_date].copy()
+df_date['score_raw'] = (df_date['z_cost'] + df_date['z_lag'] + df_date['z_lead'] + df_date['z_cent']) / 4
+df_date['p_gain'] = 1 / (1 + np.exp(-df_date['score_raw']))
+q20 = df_date['p_gain'].quantile(0.25)
+q80 = df_date['p_gain'].quantile(0.75)
+def assign_signal(p):
+    if p >= q80: return "🟢 BUY (买入强多头)"
+    elif p <= q20: return "🔴 SELL (风控规避减仓)"
+    return "⚪ HOLD (中性观望)"
+df_date['Signal'] = df_date['p_gain'].apply(assign_signal)
+status_desc = {
+    "2022-02-18": "🔥 【超级通胀周期】上游硅料暴涨挤压中下游制造毛利，截面信息差博弈剧烈。",
+    "2024-06-15": "📉 【价格踩踏下行期】产能出清深水区，全产业链价格大面积筑底洗牌。",
+    "2026-05-19": "💎 【周期平稳修复期】行业出清完毕，头部企业依赖度壁垒构建完成，回归稳健估值。"
+}
+st.sidebar.info(status_desc[selected_date])
+col_m1, col_m2, col_m3, col_m4 = st.columns(4)
+with col_m1:
+    st.metric("源头多晶硅料价格", f"{df_date['silicon_price'].iloc[0]:,.0f} 元/吨")
+with col_m2:
+    st.metric("中游单晶硅片均价", f"￥{df_date['wafer_price'].iloc[0]:.2f} 元/片")
+with col_m3:
+    st.metric("下游光伏组件均价", f"￥{df_date['module_price'].iloc[0]:.2f} 元/瓦")
+with col_m4:
+    st.metric("行业文本舆情情绪指数", f"{df_date['sentiment'].mean():+.2f}")
+
+st.markdown("---")
+st.markdown(f"### 🎯 光伏产业链预测信号池（当前截面: {selected_date}）")
+df_display = df_date.sort_values(by='p_gain', ascending=False)[['stock_name', 'Signal', 'p_gain', 'close', 'pct_chg']]
+df_display.columns = ['资产名称', '核心量化决策指令 (Signal)', '未来20日胜率概率', '最新收盘价', '当日涨跌幅']
+
+st.dataframe(
+    df_display.style.format({'最新收盘价': '{:.2f}', '当日涨跌幅': '{:+.2f}%', '未来20日胜率概率': '{:.2%}'}).applymap(
+        lambda v: 'background-color: #DCFCE7; color: #15803D; font-weight: bold;' if "BUY" in str(v)
+        else 'background-color: #FEE2E2; color: #B91C1C; font-weight: bold;' if "SELL" in str(v)
+        else '', subset=['核心量化决策指令 (Signal)']
+    ),
+    height=210, use_container_width=True
+)
+col_l, col_r = st.columns(2)
+with col_l:
+    st.markdown("#### 📊 标的未来 20 日多空盈亏置信概率分层")
+    fig_prob = go.Figure()
+    df_sort = df_date.sort_values(by='p_gain', ascending=True)
+    probs = df_sort['p_gain'].tolist()
+    bar_colors = ['#EF4444' if "SELL" in assign_signal(p) else '#10B981' if "BUY" in assign_signal(p) else '#94A3B8' for p in probs]
+    fig_prob.add_trace(go.Bar(
+        x=probs,
+        y=df_sort['stock_name'].tolist(),
+        orientation='h',
+        marker=dict(color=bar_colors, line=dict(color='#F8FAFC', width=1)),
+        text=[f"{p:.1%}" for p in probs],
+        textposition='inside'
+    ))
+    fig_prob.update_layout(xaxis=dict(title="正收益期望概率", range=[0, 1]), yaxis=dict(title="个股名称"), height=320, margin=dict(l=80, r=20, t=20, b=40))
+    st.plotly_chart(fig_prob, use_container_width=True)
+
+with col_r:
+    st.markdown("#### ⛓️ 上游供应链价格压力与中游毛利变动额对比")
+    fig_prices = go.Figure()
+    fig_prices.add_trace(go.Bar(name='上游硅料价格成本压迫度', x=df_date['stock_name'].tolist(), y=df_date['z_cost'].tolist(), marker_color='#F97316'))
+    fig_prices.add_trace(go.Bar(name='中游加工20日毛利变动额', x=df_date['stock_name'].tolist(), y=df_date['margin_chg'].tolist(), marker_color='#3B82F6'))
+    fig_prices.update_layout(barmode='group', height=320, margin=dict(l=40, r=20, t=20, b=40), legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+    st.plotly_chart(fig_prices, use_container_width=True)
+st.markdown("---")
+st.markdown("### 🔍 穿透式基本面审计视窗：单标的驱动来源溯源")
+target_stock = st.selectbox("请选择要归因的资产：", options=df_date['stock_name'].unique())
+stock_data = df_date[df_date['stock_name'] == target_stock].iloc[0]
+f_cost = abs(stock_data['z_cost'])
+f_lag = abs(stock_data['z_lag'])
+f_lead = abs(stock_data['z_lead'])
+f_cent = abs(stock_data['z_cent'])
+total_f = f_cost + f_lag + f_lead + f_cent + 1e-8
+c_cost = (f_cost/total_f)*100
+c_lag = (f_lag/total_f)*100
+c_lead = (f_lead/total_f)*100
+c_cent = (f_cent/total_f)*100
+col_radar, col_verdict = st.columns(2)
+with col_radar:
+    categories = ['上游成本敏感度', '定向时滞暴露', '龙头依赖度', '产业链中心性']
+    r_values = [float(c_cost), float(c_lag), float(c_lead), float(c_cent)]
+    fig_radar = go.Figure(go.Scatterpolar(r=r_values + [r_values[0]], theta=categories + [categories[0]], fill='toself', marker_color='#32CD32'))
+    fig_radar.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 100])), showlegend=False, height=300, margin=dict(l=40, r=40, t=30, b=30))
+    st.plotly_chart(fig_radar, use_container_width=True)
+with col_verdict:
+    # 🌟 彻底清除任何带有反斜杠的转义代码，用最安全、纯净的字符串输出白盒审计结论
+    st.subheader(target_stock + " 预测信号白皮书归因")
+    st.write("📈 **分析资产中枢：** " + str(target_stock))
+    st.write("🎯 **未来20日上涨胜率置信度：** " + f"{stock_data['p_gain']:.2%}")
+    st.markdown("---")
+    st.write("1. **上游成本冲击因子**绝对边际贡献份额: " + f"{c_cost:.2f}%")
+    st.write("2. **定向时滞分摊暴露因子**绝对边际贡献份额: " + f"{c_lag:.2f}%")
+    st.write("3. **核心龙头企业跟随依赖因子**绝对贡献份额: " + f"{c_lead:.2f}%")
+    st.write("4. **网络拓扑金融传导中心性因子**绝对贡献份额: " + f"{c_cent:.2f}%")
+`;
+      // 挂载加载启动
+      stlite.mount({
+        requirements: ["pandas", "numpy", "plotly"],
+        entrypoint: "app.py",
+        files: {
+          "app.py": appCode
+        }
+      }, document.getElementById("root"));
+    </script>
+  </body>
+</html>
